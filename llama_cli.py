@@ -71,8 +71,12 @@ def audio_to_temp_wav(audio) -> Path:
     return wav_path
 
 
-def video_frames_to_temp_mp4(frames, fps: int = 24) -> Path:
-    # ComfyUI IMAGE batch (T, H, W, C) -> a temp MP4 that llama.cpp decodes with ffmpeg.
+def video_to_temp_mp4(video) -> Path:
+    # A connected VIDEO value exposes its parts via get_components(); unpack the
+    # frame batch (T, H, W, C) and native frame rate so llama.cpp can decode it.
+    components = video.get_components()
+    frames = components.images
+    fps = float(components.frame_rate)
     import imageio
 
     fd, raw = tempfile.mkstemp(prefix="llm-text-processor-video-", suffix=".mp4")
@@ -151,7 +155,7 @@ def build_command(
             raise ValueError("Media input requires a selected mmproj GGUF file.")
         image_paths = images_to_temp_pngs(connected_images)
         audio_paths = [audio_to_temp_wav(aud) for aud in connected_audios]
-        video_paths = [video_frames_to_temp_mp4(vid) for vid in connected_videos]
+        video_paths = [video_to_temp_mp4(vid) for vid in connected_videos]
         cleanup_paths.extend(image_paths + audio_paths + video_paths)
 
     prompt_path = _write_prompt_file(prompt)

@@ -76,10 +76,7 @@ class LLMTextProcessorVL(io.ComfyNode):
                                tooltip="Last frame. Always sent as the trailing <Picture> to the LLM."),
                 io.Autogrow.Input("ref_videos", optional=True,
                     template=io.Autogrow.TemplatePrefix(
-                        input=io.Image.Input("ref_video"), prefix="ref_video_", min=0, max=3)),
-                io.Autogrow.Input("ref_video_audios", optional=True,
-                    template=io.Autogrow.TemplatePrefix(
-                        input=io.Audio.Input("ref_video_audio"), prefix="ref_video_audio_", min=0, max=3)),
+                        input=io.Video.Input("video"), prefix="video_", min=0, max=3)),
                 io.Autogrow.Input("ref_audios", optional=True,
                     template=io.Autogrow.TemplatePrefix(
                         input=io.Audio.Input("ref_audio"), prefix="ref_audio_", min=0, max=3)),
@@ -106,12 +103,13 @@ class LLMTextProcessorVL(io.ComfyNode):
         ref_images: dict,
         first_frame,
         ref_videos: dict,
-        ref_video_audios: dict,
         ref_audios: dict,
         last_frame=None,
     ):
-        # Build three ordered lists. Picture order is fixed: first_frame leads, then user refs
-        # in index order, then last_frame trails. Both frames are always analyzed by the LLM.
+        # Mirror the MiniMax H3 reference mapping. Per-type 1-based tags are assigned in
+        # presentation order: images first (<Picture i>), then videos (<Video k>) each
+        # preceded by its own soundtrack (<Audio j>), then standalone audio (<Audio j>).
+        # first_frame leads the image list and last_frame trails it; both are always analyzed.
         def _by_index(mapping):
             items = [(int(key.rsplit("_", 1)[-1]), value) for key, value in mapping.items() if value is not None]
             return [value for _, value in sorted(items, key=lambda pair: pair[0])]
@@ -123,14 +121,21 @@ class LLMTextProcessorVL(io.ComfyNode):
         if last_frame is not None:
             images_in_order.append(last_frame[:1])
 
-        videos_in_order = _by_index(ref_videos)
-
+        videos_in_order = []
         audios_in_order = []
-        for key, value in sorted(((k, v) for k, v in ref_videos.items() if v is not None), key=lambda pair: int(pair[0].rsplit("_", 1)[-1])):
-            soundtrack_key = "ref_video_audio_" + key.rsplit("_", 1)[-1]
-            soundtrack = ref_video_audios.get(soundtrack_key)
-            if soundtrack is not None:
-                audios_in_order.append(soundtrack)
+        for video in _by_index(ref_videos):
+            components = video.get_components()
+            frame_count = int(components.images.shape[0]) if hasattr(components.images, "shape") else 0
+            # MiniMax H3 rejects reference videos shorter than ~0.2s (5 frames at 24fps).
+            if frame_count < 5:
+                raise ValueError(
+                    f"Reference video has too few frames ({frame_count}); at least 5 are required."
+                )
+            videos_in_order.append(video)
+            # The soundtrack travels inside the VIDEO; present its <Audio j> right before <Video k>.
+            if components.audio is not None:
+                audios_in_order.append(components.audio)
+        # Standalone audio references follow all video soundtracks.
         audios_in_order.extend(_by_index(ref_audios))
 
         # last_frame is never a Picture in minimax (keyframe pin only); intentionally unused here.
@@ -159,7 +164,6 @@ class LLMTextProcessorVL(io.ComfyNode):
         first_frame=None,
         last_frame=None,
         ref_videos: dict | None = None,
-        ref_video_audios: dict | None = None,
         ref_audios: dict | None = None,
         enable_processing: bool = True,
         extra_args: str = "",
@@ -189,7 +193,6 @@ class LLMTextProcessorVL(io.ComfyNode):
             ref_images=ref_images or {},
             first_frame=first_frame,
             ref_videos=ref_videos or {},
-            ref_video_audios=ref_video_audios or {},
             ref_audios=ref_audios or {},
             last_frame=last_frame,
         )
