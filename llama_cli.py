@@ -57,12 +57,15 @@ def images_to_temp_pngs(images) -> list[Path]:
 
 
 def audio_to_temp_wav(audio) -> Path:
-    # ComfyUI Audio dict carries a waveform tensor (C, T) and its sample rate.
-    # llama.cpp reads audio from a file, so write it as a temp WAV at native rate.
+    # ComfyUI Audio dict carries a waveform tensor (C, T); a soundtrack pulled from a
+    # VIDEO may be batched as (B, C, T). Collapse any leading batch dim so torchaudio.save
+    # always receives 2D (channels, time), then keep only the first channel.
     import torchaudio
 
     waveform = audio["waveform"]
     sr = int(audio["sample_rate"])
+    if waveform.dim() == 3:
+        waveform = waveform[0]
     mono = waveform[:1]  # first channel only, matching the reference encoder path
     fd, raw = tempfile.mkstemp(prefix="llm-text-processor-audio-", suffix=".wav")
     os.close(fd)
