@@ -25,7 +25,7 @@ class LLMTextProcessorVL(io.ComfyNode):
         return io.Schema(
             node_id="LLMTextProcessorVL",
             display_name="LLM Text Processor VL",
-            description="Run a GGUF LLM (optionally with vision/audio/video media) over a prompt.",
+            description="Run a GGUF LLM (optionally with vision/video media) over a prompt.",
             category="advanced/LLM Text Processor",
             inputs=[
                 io.Combo.Input("model", options=model_options(),
@@ -77,9 +77,6 @@ class LLMTextProcessorVL(io.ComfyNode):
                 io.Autogrow.Input("ref_videos", optional=True,
                     template=io.Autogrow.TemplatePrefix(
                         input=io.Video.Input("video"), prefix="video_", min=0, max=3)),
-                io.Autogrow.Input("ref_audios", optional=True,
-                    template=io.Autogrow.TemplatePrefix(
-                        input=io.Audio.Input("ref_audio"), prefix="ref_audio_", min=0, max=3)),
             ],
             outputs=[
                 io.String.Output(display_name="RESPONSE", tooltip="Final model response with reasoning blocks removed."),
@@ -103,13 +100,12 @@ class LLMTextProcessorVL(io.ComfyNode):
         ref_images: dict,
         first_frame,
         ref_videos: dict,
-        ref_audios: dict,
         last_frame=None,
     ):
-        # Mirror the MiniMax H3 reference mapping. Per-type 1-based tags are assigned in
-        # presentation order: images first (<Picture i>), then videos (<Video k>) each
-        # preceded by its own soundtrack (<Audio j>), then standalone audio (<Audio j>).
-        # first_frame leads the image list and last_frame trails it; both are always analyzed.
+        # Mirror the MiniMax H3 reference mapping for the media this node supports: images
+        # first (<Picture i>), then videos (<Video k>). Audio is not supported by these
+        # vision-only GGUFs, so no soundtrack or standalone audio is sent. first_frame leads
+        # the image list and last_frame trails it; both are always analyzed.
         def _by_index(mapping):
             items = [(int(key.rsplit("_", 1)[-1]), value) for key, value in mapping.items() if value is not None]
             return [value for _, value in sorted(items, key=lambda pair: pair[0])]
@@ -122,7 +118,6 @@ class LLMTextProcessorVL(io.ComfyNode):
             images_in_order.append(last_frame[:1])
 
         videos_in_order = []
-        audios_in_order = []
         for video in _by_index(ref_videos):
             components = video.get_components()
             frame_count = int(components.images.shape[0]) if hasattr(components.images, "shape") else 0
@@ -132,14 +127,9 @@ class LLMTextProcessorVL(io.ComfyNode):
                     f"Reference video has too few frames ({frame_count}); at least 5 are required."
                 )
             videos_in_order.append(video)
-            # The soundtrack travels inside the VIDEO; present its <Audio j> right before <Video k>.
-            if components.audio is not None:
-                audios_in_order.append(components.audio)
-        # Standalone audio references follow all video soundtracks.
-        audios_in_order.extend(_by_index(ref_audios))
 
         # last_frame is never a Picture in minimax (keyframe pin only); intentionally unused here.
-        return images_in_order, videos_in_order, audios_in_order
+        return images_in_order, videos_in_order
 
     @classmethod
     def execute(
@@ -164,7 +154,6 @@ class LLMTextProcessorVL(io.ComfyNode):
         first_frame=None,
         last_frame=None,
         ref_videos: dict | None = None,
-        ref_audios: dict | None = None,
         enable_processing: bool = True,
         extra_args: str = "",
     ):
@@ -189,11 +178,10 @@ class LLMTextProcessorVL(io.ComfyNode):
         system_prompt_path = full_system_prompt_path(system_prompt)
         parsed_extra_args = split_extra_args(extra_args)
 
-        images_in_order, videos_in_order, audios_in_order = cls._ordered_media(
+        images_in_order, videos_in_order = cls._ordered_media(
             ref_images=ref_images or {},
             first_frame=first_frame,
             ref_videos=ref_videos or {},
-            ref_audios=ref_audios or {},
             last_frame=last_frame,
         )
         command, cleanup_paths = build_command(
@@ -201,7 +189,7 @@ class LLMTextProcessorVL(io.ComfyNode):
             mmproj_path=mmproj_path,
             system_prompt_path=system_prompt_path,
             images=images_in_order,
-            audios=audios_in_order,
+            audios=None,
             videos=videos_in_order,
             prompt=prompt,
             max_tokens=max_tokens,
