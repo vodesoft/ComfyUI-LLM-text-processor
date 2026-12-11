@@ -215,6 +215,11 @@ def build_command(
     if video_paths:
         command.extend(["--video", ",".join(str(path) for path in video_paths)])
 
+    # Qwen4 PLE embeddings are read on demand from disk instead of staying
+    # resident; extra_args can still override this with --lazy-mode/-lzm.
+    if not any(arg in {"--lazy-mode", "-lzm"} for arg in (extra_args or [])):
+        command.extend(["--lazy-mode", "on"])
+
     if extra_args:
         command.extend(extra_args)
     return command, tuple(cleanup_paths)

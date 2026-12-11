@@ -46,6 +46,9 @@ Notes:
 - Qwen4 ships its ngram embeddings as a separate GGUF shard. Point the
   optional `ngram_gguf` input at that file; it is passed to llama.cpp as
   `--ple` and ignored when left empty.
+- The node passes `--lazy-mode on` by default so Qwen4 PLE embeddings are
+  read on demand from disk instead of staying resident. Override it with
+  `--lazy-mode` or `-lzm` in `extra_args` when needed.
 - Gemma 4 text generation works well. Vision support depends on the specific
   GGUF and `mmproj` release, and can be less reliable on some Windows CUDA
   setups.
@@ -284,7 +287,7 @@ Reference: [gpt-oss docs](https://github.com/openai/gpt-oss)
 | `image3` | Optional third image input. Used only when connected. |
 | `image4` | Optional fourth image input. Used only when connected. |
 | `enable_processing` | When enabled, the node runs normally. When disabled, the node forwards `prompt` directly to `RESPONSE` and skips all model checks and llama.cpp execution. |
-| `extra_args` | Optional advanced llama.cpp parameters. Leave empty for normal use. |
+| `extra_args` | Optional advanced llama.cpp parameters. Leave empty for normal use. Can override the default `--lazy-mode on`. |
 
 ## Node Outputs
 

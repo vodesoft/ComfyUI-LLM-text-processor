@@ -227,7 +227,7 @@ class CliMediaFlagTests(unittest.TestCase):
 class NgramShardFlagTests(unittest.TestCase):
     # Qwen4 ships its ngram embeddings as a separate GGUF shard that llama.cpp
     # loads via --ple; the flag must appear only when a path is provided.
-    def _build(self, llama_cli, ngram_path):
+    def _build(self, llama_cli, ngram_path, extra_args=None):
         fake_cli = types.SimpleNamespace(cli=Path("llama-cli.exe"))
         with mock.patch.object(llama_cli, "ensure_llama_cli_paths", return_value=fake_cli):
             command, _cleanup = llama_cli.build_command(
@@ -250,6 +250,7 @@ class NgramShardFlagTests(unittest.TestCase):
                 seed=1,
                 reasoning="off",
                 ngram_path=ngram_path,
+                extra_args=extra_args,
             )
         return command
 
@@ -263,6 +264,24 @@ class NgramShardFlagTests(unittest.TestCase):
         llama_cli = import_llama_cli()
         command = self._build(llama_cli, None)
         self.assertNotIn("--ple", command)
+
+    def test_lazy_mode_on_by_default(self) -> None:
+        llama_cli = import_llama_cli()
+        command = self._build(llama_cli, None)
+        self.assertIn("--lazy-mode", command)
+        self.assertEqual(command[command.index("--lazy-mode") + 1], "on")
+
+    def test_extra_args_override_lazy_mode(self) -> None:
+        llama_cli = import_llama_cli()
+        command = self._build(llama_cli, None, extra_args=["--lazy-mode", "off"])
+        self.assertEqual(command.count("--lazy-mode"), 1)
+        self.assertEqual(command[command.index("--lazy-mode") + 1], "off")
+
+    def test_extra_args_short_flag_overrides_lazy_mode(self) -> None:
+        llama_cli = import_llama_cli()
+        command = self._build(llama_cli, None, extra_args=["-lzm", "off"])
+        self.assertNotIn("--lazy-mode", command)
+        self.assertIn("-lzm", command)
 
 
 if __name__ == "__main__":
