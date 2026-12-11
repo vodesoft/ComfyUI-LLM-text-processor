@@ -1,14 +1,15 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 from .folder_registry import (
     NO_MMPROJ,
+    NO_PLE,
     full_mmproj_path,
     full_model_path,
+    full_ple_path,
     full_system_prompt_path,
     mmproj_options,
     model_options,
+    ple_options,
     system_prompt_options,
 )
 from .llama_cli import (
@@ -34,8 +35,8 @@ class LLMTextProcessorVL(io.ComfyNode):
                                tooltip="GGUF model loaded from ComfyUI/models/LLM. mmproj files are hidden from this list."),
                 io.Combo.Input("mmproj", options=mmproj_options(), default=NO_MMPROJ,
                                tooltip="Vision projector GGUF. Required when one or more images are connected."),
-                io.String.Input("ngram_gguf", multiline=False, default="",
-                                tooltip="Optional path to a Qwen4 ngram GGUF shard (llama.cpp --ple). Ignored when empty."),
+                io.Combo.Input("ple", options=ple_options(), default=NO_PLE,
+                               tooltip="Qwen4 PLE (ngram) GGUF shard from ComfyUI/models/LLM (llama.cpp --ple). Select none to skip."),
                 io.Combo.Input("system_prompt", options=system_prompt_options(), default=NO_MMPROJ,
                                tooltip="System prompt preset from ComfyUI/models/LLM/prompts, or none."),
                 io.String.Input("prompt", multiline=True, dynamic_prompts=True,
@@ -160,13 +161,14 @@ class LLMTextProcessorVL(io.ComfyNode):
         ref_videos: dict | None = None,
         enable_processing: bool = True,
         extra_args: str = "",
-        ngram_gguf: str = "",
+        ple: str = NO_PLE,
     ):
         if not enable_processing:
             return io.NodeOutput(prompt, "", "")
 
         current_models = model_options()
         current_mmprojs = mmproj_options()
+        current_ple = ple_options()
         current_system_prompts = system_prompt_options()
 
         if model not in current_models:
@@ -178,15 +180,14 @@ class LLMTextProcessorVL(io.ComfyNode):
         if system_prompt not in current_system_prompts:
             raise ValueError(f"System prompt preset not found: {system_prompt}")
 
+        if ple not in current_ple:
+            raise ValueError(f"PLE GGUF not found: {ple}")
+
         model_path = full_model_path(model)
         mmproj_path = full_mmproj_path(mmproj)
         system_prompt_path = full_system_prompt_path(system_prompt)
+        ple_path = full_ple_path(ple)
         parsed_extra_args = split_extra_args(extra_args)
-
-        ngram_gguf = (ngram_gguf or "").strip()
-        ngram_path = Path(ngram_gguf) if ngram_gguf else None
-        if ngram_path is not None and not ngram_path.is_file():
-            raise FileNotFoundError(f"Ngram GGUF file not found: {ngram_gguf}")
 
         images_in_order, videos_in_order = cls._ordered_media(
             ref_images=ref_images or {},
@@ -198,7 +199,7 @@ class LLMTextProcessorVL(io.ComfyNode):
             model_path=model_path,
             mmproj_path=mmproj_path,
             system_prompt_path=system_prompt_path,
-            ngram_path=ngram_path,
+            ple_path=ple_path,
             images=images_in_order,
             audios=None,
             videos=videos_in_order,

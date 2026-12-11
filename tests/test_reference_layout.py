@@ -225,9 +225,9 @@ class CliMediaFlagTests(unittest.TestCase):
 
 
 class NgramShardFlagTests(unittest.TestCase):
-    # Qwen4 ships its ngram embeddings as a separate GGUF shard that llama.cpp
-    # loads via --ple; the flag must appear only when a path is provided.
-    def _build(self, llama_cli, ngram_path, extra_args=None):
+    # Qwen4 ships its PLE (ngram) embeddings as a separate GGUF shard that
+    # llama.cpp loads via --ple; the flag must appear only when a path is provided.
+    def _build(self, llama_cli, ple_path, extra_args=None):
         fake_cli = types.SimpleNamespace(cli=Path("llama-cli.exe"))
         with mock.patch.object(llama_cli, "ensure_llama_cli_paths", return_value=fake_cli):
             command, _cleanup = llama_cli.build_command(
@@ -249,18 +249,18 @@ class NgramShardFlagTests(unittest.TestCase):
                 n_cpu_moe_layers=1,
                 seed=1,
                 reasoning="off",
-                ngram_path=ngram_path,
+                ple_path=ple_path,
                 extra_args=extra_args,
             )
         return command
 
-    def test_ngram_path_emits_ple_flag(self) -> None:
+    def test_ple_path_emits_ple_flag(self) -> None:
         llama_cli = import_llama_cli()
-        command = self._build(llama_cli, Path("ngram.gguf"))
+        command = self._build(llama_cli, Path("ple.gguf"))
         self.assertIn("--ple", command)
-        self.assertEqual(command[command.index("--ple") + 1], "ngram.gguf")
+        self.assertEqual(command[command.index("--ple") + 1], "ple.gguf")
 
-    def test_no_ngram_path_omits_ple_flag(self) -> None:
+    def test_no_ple_path_omits_ple_flag(self) -> None:
         llama_cli = import_llama_cli()
         command = self._build(llama_cli, None)
         self.assertNotIn("--ple", command)

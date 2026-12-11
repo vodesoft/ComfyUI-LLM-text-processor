@@ -10,6 +10,7 @@ LLM_FOLDER = "llm_text_processor_models"
 PROMPT_FOLDER = "llm_text_processor_prompts"
 NO_SYSTEM_PROMPT = "none"
 NO_MMPROJ = "none"
+NO_PLE = "none"
 NO_MODELS_FOUND = "No GGUF models found"
 
 
@@ -102,6 +103,12 @@ def mmproj_options() -> list[str]:
     return [NO_MMPROJ] + mmproj
 
 
+def ple_options() -> list[str]:
+    # Same selector as the model dropdown (non-mmproj GGUFs), plus a "none"
+    # entry so the optional Qwen4 PLE shard can be skipped.
+    return [NO_PLE] + model_options()
+
+
 def system_prompt_options() -> list[str]:
     files = folder_paths.get_filename_list(PROMPT_FOLDER)
     top_level_files = [name for name in files if os.sep not in name and "/" not in name]
@@ -125,6 +132,15 @@ def full_mmproj_path(name: str) -> Path | None:
     path = folder_paths.get_full_path(LLM_FOLDER, name)
     if path is None:
         raise FileNotFoundError(f"mmproj GGUF file not found: {name}")
+    return Path(path)
+
+
+def full_ple_path(name: str) -> Path | None:
+    if name == NO_PLE:
+        return None
+    path = folder_paths.get_full_path(LLM_FOLDER, name)
+    if path is None:
+        raise FileNotFoundError(f"PLE GGUF file not found: {name}")
     return Path(path)
 
 

@@ -26,8 +26,8 @@ use an external `mmproj`.
 - Download progress logs during automatic llama.cpp setup
 - Obsolete llama.cpp builds are removed automatically when a newer one is
   downloaded
-- Optional `ngram_gguf` path input for Qwen4 ngram GGUF shards (llama.cpp
-  `--ple`), ignored when left empty
+- Optional `ple` dropdown for Qwen4 PLE (ngram) GGUF shards (llama.cpp
+  `--ple`), using the same model selector as the `model` input
 - `--lazy-mode on` by default so Qwen4 PLE embeddings are read on demand from
   disk instead of staying resident
 - Advanced llama.cpp options for users who need them
@@ -49,9 +49,9 @@ Notes:
 
 - For image workflows, choose a matching `mmproj` file from the same model
   family when the GGUF release provides one.
-- Qwen4 ships its ngram embeddings as a separate GGUF shard. Point the
-  optional `ngram_gguf` input at that file; it is passed to llama.cpp as
-  `--ple` and ignored when left empty.
+- Qwen4 ships its PLE (ngram) embeddings as a separate GGUF shard. Select it
+  in the `ple` dropdown (same model selector as the `model` input); it is
+  passed to llama.cpp as `--ple`, or skipped when set to `none`.
 - The node passes `--lazy-mode on` by default so Qwen4 PLE embeddings are
   read on demand from disk instead of staying resident. Override it with
   `--lazy-mode` or `-lzm` in `extra_args` when needed.
@@ -273,7 +273,7 @@ Reference: [gpt-oss docs](https://github.com/openai/gpt-oss)
 | --- | --- |
 | `model` | GGUF model file from `ComfyUI/models/LLM`. |
 | `mmproj` | Vision projector GGUF. Required when using image input, whether it is one image or a batch. |
-| `ngram_gguf` | Optional path to a Qwen4 ngram GGUF shard (llama.cpp `--ple`). Ignored when empty. |
+| `ple` | Qwen4 PLE (ngram) GGUF shard from `ComfyUI/models/LLM` (llama.cpp `--ple`). Select `none` to skip. |
 | `system_prompt` | Prompt preset from `models/LLM/prompts`, or `none`. |
 | `prompt` | User prompt sent to the selected model. |
 | `max_tokens` | Maximum generated tokens. |
