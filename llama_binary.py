@@ -3,6 +3,7 @@ from __future__ import annotations
 import fnmatch
 import json
 import platform
+import shutil
 import time
 import urllib.request
 import zipfile
@@ -11,7 +12,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
-LLAMA_CPP_RELEASE_TAG = "b11669"
+LLAMA_CPP_RELEASE_TAG = "b13171"
 RELEASE_API_URL = f"https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/{LLAMA_CPP_RELEASE_TAG}"
 PACKAGE_ROOT = Path(__file__).resolve().parent
 VENDOR_ROOT = PACKAGE_ROOT / "vendor" / "llama.cpp"
@@ -178,6 +179,16 @@ def _existing_install(spec: PlatformSpec) -> LlamaCliPaths | None:
     return _find_cli_paths(install_dir, spec) if _is_complete_install(install_dir, spec) else None
 
 
+def _cleanup_old_installs(current_tag: str) -> None:
+    if not VENDOR_ROOT.exists():
+        return
+    for path in sorted(VENDOR_ROOT.iterdir()):
+        if not path.is_dir() or path.name == current_tag:
+            continue
+        print(f"[LLM Text Processor] Removing obsolete llama.cpp build: {path}")
+        shutil.rmtree(path, ignore_errors=True)
+
+
 def _extract_assets(assets: list[dict], install_dir: Path) -> None:
     with TemporaryDirectory(prefix="llm-text-processor-llama-download-") as temp:
         temp_dir = Path(temp)
@@ -220,5 +231,7 @@ def ensure_llama_cli_paths() -> LlamaCliPaths:
             if not any(path.is_file() for path in install_dir.rglob(name))
         ]
         raise RuntimeError(f"Downloaded llama.cpp assets are incomplete; missing: {', '.join(missing)}")
+
+    _cleanup_old_installs(tag)
 
     return paths

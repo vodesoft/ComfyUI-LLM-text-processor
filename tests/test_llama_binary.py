@@ -34,5 +34,26 @@ class ExistingInstallTests(unittest.TestCase):
             )
 
 
+class CleanupOldInstallsTests(unittest.TestCase):
+    def test_obsolete_builds_are_removed_and_current_kept(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            vendor_root = Path(temp)
+            current_tag = llama_binary.LLAMA_CPP_RELEASE_TAG
+            obsolete_tags = ("old-release", "older-release")
+            for tag in (current_tag, *obsolete_tags):
+                install_dir = vendor_root / tag / llama_binary.WINDOWS_CUDA_13.key
+                install_dir.mkdir(parents=True)
+                (install_dir / llama_binary.WINDOWS_CUDA_13.cli_executable).touch()
+            (vendor_root / "not-a-build").write_text("ignore me")
+
+            with mock.patch.object(llama_binary, "VENDOR_ROOT", vendor_root):
+                llama_binary._cleanup_old_installs(current_tag)
+
+            self.assertTrue((vendor_root / current_tag).is_dir())
+            for tag in obsolete_tags:
+                self.assertFalse((vendor_root / tag).exists())
+            self.assertTrue((vendor_root / "not-a-build").is_file())
+
+
 if __name__ == "__main__":
     unittest.main()
