@@ -284,5 +284,50 @@ class NgramShardFlagTests(unittest.TestCase):
         self.assertIn("-lzm", command)
 
 
+class ResponseParsingTests(unittest.TestCase):
+    # Both bracket markers and Qwen4-style <think> tags must split into
+    # RESPONSE and REASONING; unterminated blocks report as reasoning.
+    def test_bracket_markers_split(self) -> None:
+        llama_cli = import_llama_cli()
+        response, thinking, perf = llama_cli._parse_response(
+            "[Start thinking]hidden[End thinking]visible answer"
+        )
+        self.assertEqual(response, "visible answer")
+        self.assertEqual(thinking, "hidden")
+        self.assertEqual(perf, "")
+
+    def test_think_tags_split(self) -> None:
+        llama_cli = import_llama_cli()
+        response, thinking, perf = llama_cli._parse_response(
+            "<think>hidden reasoning</think>visible answer"
+        )
+        self.assertEqual(response, "visible answer")
+        self.assertEqual(thinking, "hidden reasoning")
+        self.assertEqual(perf, "")
+
+    def test_no_markers_keeps_full_response(self) -> None:
+        llama_cli = import_llama_cli()
+        response, thinking, perf = llama_cli._parse_response("plain answer")
+        self.assertEqual(response, "plain answer")
+        self.assertEqual(thinking, "")
+        self.assertEqual(perf, "")
+
+    def test_unterminated_think_tags_report_as_reasoning(self) -> None:
+        llama_cli = import_llama_cli()
+        response, thinking, perf = llama_cli._parse_response("<think>only reasoning")
+        self.assertEqual(response, "")
+        self.assertEqual(thinking, "only reasoning")
+        self.assertEqual(perf, "")
+
+    def test_perf_is_extracted_alongside_think_tags(self) -> None:
+        llama_cli = import_llama_cli()
+        response, thinking, perf = llama_cli._parse_response(
+            "<think>hidden</think>answer [ Prompt: 10.0 t/s | Generation: 20.0 t/s ]"
+        )
+        self.assertEqual(response, "answer")
+        self.assertEqual(thinking, "hidden")
+        self.assertIn("Prompt:", perf)
+
+
 if __name__ == "__main__":
     unittest.main()

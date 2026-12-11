@@ -22,6 +22,14 @@ MMPROJ_EMBEDDING_MISMATCH_RE = re.compile(
 )
 START_THINKING = "[Start thinking]"
 END_THINKING = "[End thinking]"
+# Qwen4 chat templates wrap reasoning in <think>...</think> instead of the
+# bracket markers, so both styles are recognized.
+START_THINKING_TAGS = "<think>"
+END_THINKING_TAGS = "</think>"
+THINKING_MARKER_PAIRS = (
+    (START_THINKING, END_THINKING),
+    (START_THINKING_TAGS, END_THINKING_TAGS),
+)
 LLAMA_RANDOM_SEED = -1
 LLAMA_SEED_MODULUS = 2**32
 MAX_LLAMA_SEED = LLAMA_SEED_MODULUS - 1
@@ -295,6 +303,23 @@ def _communicate_with_interrupt(process: subprocess.Popen, timeout_seconds: int)
             continue
 
 
+def _split_thinking(content: str) -> tuple[str, str]:
+    # Returns (response, thinking). The start marker must lead the content;
+    # an unterminated block reports everything as thinking, matching the
+    # original bracket-marker behavior.
+    for start, end in THINKING_MARKER_PAIRS:
+        if not content.startswith(start):
+            continue
+        thinking_text = content[len(start):]
+        end_idx = thinking_text.find(end)
+        if end_idx == -1:
+            return "", thinking_text.strip()
+        thinking = thinking_text[:end_idx]
+        response = thinking_text[end_idx + len(end):]
+        return response.strip(), thinking.strip()
+    return content, ""
+
+
 def _parse_response(text: str) -> tuple[str, str, str]:
     text = str(text or "")
     if PROMPT_ECHO_END in text:
@@ -304,15 +329,8 @@ def _parse_response(text: str) -> tuple[str, str, str]:
     perf = perf_match.group(0).strip() if perf_match else ""
     content = text[:perf_match.start()] if perf_match else text
     content = content.strip()
-    if not content.startswith(START_THINKING):
-        return content, "", perf
-
-    thinking_text = content[len(START_THINKING):]
-    if END_THINKING not in thinking_text:
-        return "", thinking_text.strip(), perf
-
-    thinking, response = thinking_text.split(END_THINKING, 1)
-    return response.strip(), thinking.strip(), perf
+    response, thinking = _split_thinking(content)
+    return response, thinking, perf
 
 
 def _parse_llama_error(stderr: str) -> str:

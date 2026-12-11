@@ -52,6 +52,11 @@ Notes:
 - Qwen4 ships its PLE (ngram) embeddings as a separate GGUF shard. Select it
   in the `ple` dropdown (same model selector as the `model` input); it is
   passed to llama.cpp as `--ple`, or skipped when set to `none`.
+- Qwen4 reasoning is split correctly from the response whether the model
+  emits `[Start thinking]`/`[End thinking]` markers or `<think>`/`</think>`
+  tags. When passing `reasoning_effort` via `extra_args`, set the `reasoning`
+  input to `on` or `auto`; the Qwen4 template rejects a non-`off` effort
+  combined with `reasoning=off`.
 - The node passes `--lazy-mode on` by default so Qwen4 PLE embeddings are
   read on demand from disk instead of staying resident. Override it with
   `--lazy-mode` or `-lzm` in `extra_args` when needed.
