@@ -24,6 +24,12 @@ use an external `mmproj`.
   the main ComfyUI folder
 - Automatic llama.cpp setup on supported Windows systems
 - Download progress logs during automatic llama.cpp setup
+- Obsolete llama.cpp builds are removed automatically when a newer one is
+  downloaded
+- Optional `ngram_gguf` path input for Qwen4 ngram GGUF shards (llama.cpp
+  `--ple`), ignored when left empty
+- `--lazy-mode on` by default so Qwen4 PLE embeddings are read on demand from
+  disk instead of staying resident
 - Advanced llama.cpp options for users who need them
 - Optional `enable_processing` toggle for switching between node processing and direct passthrough
 

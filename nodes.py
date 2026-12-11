@@ -34,7 +34,7 @@ class LLMTextProcessorVL(io.ComfyNode):
                                tooltip="GGUF model loaded from ComfyUI/models/LLM. mmproj files are hidden from this list."),
                 io.Combo.Input("mmproj", options=mmproj_options(), default=NO_MMPROJ,
                                tooltip="Vision projector GGUF. Required when one or more images are connected."),
-                io.String.Input("ngram_gguf", multiline=False, default="", advanced=True,
+                io.String.Input("ngram_gguf", multiline=False, default="",
                                 tooltip="Optional path to a Qwen4 ngram GGUF shard (llama.cpp --ple). Ignored when empty."),
                 io.Combo.Input("system_prompt", options=system_prompt_options(), default=NO_MMPROJ,
                                tooltip="System prompt preset from ComfyUI/models/LLM/prompts, or none."),
