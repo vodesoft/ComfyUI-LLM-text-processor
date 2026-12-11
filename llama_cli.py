@@ -152,6 +152,7 @@ def build_command(
     seed: int,
     reasoning: str,
     extra_args: list[str] | None = None,
+    ngram_path: Path | None = None,
 ) -> tuple[list[str], tuple[Path | None, ...]]:
     cleanup_paths = []
     cli_paths = ensure_llama_cli_paths()
@@ -177,6 +178,12 @@ def build_command(
         str(cli_paths.cli),
         "-m", str(model_path),
         "-n", str(max_tokens),
+        # Qwen4 ships its ngram embeddings as a separate GGUF shard; llama.cpp
+        # loads extra shards with --ple (alias --shard).
+    ]
+    if ngram_path is not None:
+        command.extend(["--ple", str(ngram_path)])
+    command.extend([
         "--temp", str(temperature),
         "--top-p", str(top_p),
         "--top-k", str(top_k),
@@ -185,7 +192,7 @@ def build_command(
         "--seed", str(normalize_llama_seed(seed)),
         "--single-turn",
         "--reasoning", reasoning,
-    ]
+    ])
 
     # In auto mode llama.cpp receives neither flag and uses its own placement
     # defaults. Other modes pass only the user-selected memory controls.

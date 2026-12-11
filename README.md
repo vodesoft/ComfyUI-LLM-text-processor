@@ -1,7 +1,7 @@
 # ComfyUI LLM Text Processor
 
 Process text and images with GGUF LLMs in ComfyUI using llama.cpp, including
-Qwen3-VL, Qwen3.5, Qwen3.6, Qwen3.7, Qwen3.8, Gemma 4, and gpt-oss.
+Qwen3-VL, Qwen3.5, Qwen3.6, Qwen3.7, Qwen3.8, Qwen4, Gemma 4, and gpt-oss.
 
 This extension adds a local LLM node for prompt writing, prompt rewriting,
 translation, captioning, extraction, and other text processing tasks inside
@@ -34,7 +34,7 @@ llama.cpp-compatible families.
 
 Common examples:
 
-- Qwen text and vision families such as `Qwen3-VL`, `Qwen3.5`, `Qwen3.6`, `Qwen3.7`, and `Qwen3.8`
+- Qwen text and vision families such as `Qwen3-VL`, `Qwen3.5`, `Qwen3.6`, `Qwen3.7`, `Qwen3.8`, and `Qwen4`
 - Gemma 4 GGUF models such as `gemma-4-E2B`, `gemma-4-E4B`,
   `gemma-4-26b-a4b`, and `gemma-4-31b`
 - OpenAI `gpt-oss-20b` and `gpt-oss-120b`
@@ -43,6 +43,9 @@ Notes:
 
 - For image workflows, choose a matching `mmproj` file from the same model
   family when the GGUF release provides one.
+- Qwen4 ships its ngram embeddings as a separate GGUF shard. Point the
+  optional `ngram_gguf` input at that file; it is passed to llama.cpp as
+  `--ple` and ignored when left empty.
 - Gemma 4 text generation works well. Vision support depends on the specific
   GGUF and `mmproj` release, and can be less reliable on some Windows CUDA
   setups.
@@ -261,6 +264,7 @@ Reference: [gpt-oss docs](https://github.com/openai/gpt-oss)
 | --- | --- |
 | `model` | GGUF model file from `ComfyUI/models/LLM`. |
 | `mmproj` | Vision projector GGUF. Required when using image input, whether it is one image or a batch. |
+| `ngram_gguf` | Optional path to a Qwen4 ngram GGUF shard (llama.cpp `--ple`). Ignored when empty. |
 | `system_prompt` | Prompt preset from `models/LLM/prompts`, or `none`. |
 | `prompt` | User prompt sent to the selected model. |
 | `max_tokens` | Maximum generated tokens. |
